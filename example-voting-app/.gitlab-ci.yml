@@ -1,0 +1,62 @@
+stages:
+  - build
+  - push
+
+variables:
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_TLS_CERTDIR: ""
+  REGISTRY: $CI_REGISTRY
+  VOTE_IMAGE: $CI_REGISTRY_IMAGE/vote
+  RESULT_IMAGE: $CI_REGISTRY_IMAGE/result
+
+# ============================================
+# Stage Build
+# ============================================
+build-vote:
+  stage: build
+  image: docker:24
+  services:
+    - docker:24-dind
+  script:
+    - docker build -t $VOTE_IMAGE:$CI_COMMIT_SHORT_SHA -t $VOTE_IMAGE:latest ./vote --target final
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+build-result:
+  stage: build
+  image: docker:24
+  services:
+    - docker:24-dind
+  script:
+    - docker build -t $RESULT_IMAGE:$CI_COMMIT_SHORT_SHA -t $RESULT_IMAGE:latest ./result --target final
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+# ============================================
+# Stage Push
+# ============================================
+push-vote:
+  stage: push
+  image: docker:24
+  services:
+    - docker:24-dind
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker build -t $VOTE_IMAGE:$CI_COMMIT_SHORT_SHA -t $VOTE_IMAGE:latest ./vote --target final
+    - docker push $VOTE_IMAGE:$CI_COMMIT_SHORT_SHA
+    - docker push $VOTE_IMAGE:latest
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+push-result:
+  stage: push
+  image: docker:24
+  services:
+    - docker:24-dind
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker build -t $RESULT_IMAGE:$CI_COMMIT_SHORT_SHA -t $RESULT_IMAGE:latest ./result --target final
+    - docker push $RESULT_IMAGE:$CI_COMMIT_SHORT_SHA
+    - docker push $RESULT_IMAGE:latest
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
